@@ -1,0 +1,71 @@
+name: Android emulator smoke test
+
+on:
+  workflow_dispatch:
+    inputs:
+      install_apk:
+        description: "Install APK from the ARYOSENSE_APK_URL repository secret"
+        required: true
+        type: boolean
+        default: false
+      app_package_id:
+        description: "Optional Android package ID to launch after installation"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Start emulator and run smoke test
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          INSTALL_APK: ${{ inputs.install_apk }}
+          ARYOSENSE_APK_URL: ${{ secrets.ARYOSENSE_APK_URL }}
+          APP_PACKAGE_ID: ${{ inputs.app_package_id }}
+        with:
+          api-level: emu35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 2
+          ram-size: 3072M
+          emulator-boot-timeout: 600
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: |
+            set -euo pipefail
+            adb shell getprop sys.boot_completed
+            mkdir -p artifacts
+            if [ "$INSTALL_APK" = "true" ]; then
+              if [ -z "$ARYOSENSE_APK_URL" ]; then
+                echo "::error::Set the ARYOSENSE_APK_URL Actions secret first."
+                exit 1
+              fi
+              curl --fail --silent --show-error --location "$ARYOSENSE_APK_URL" --output /tmp/aryosense.apk
+              adb install -r /tmp/aryosense.apk
+              if [ -n "$APP_PACKAGE_ID" ]; then
+                adb shell monkey -p "$APP_PACKAGE_ID" 1
+                sleep 15
+              fi
+            else
+              echo "Emulator booted. APK installation was not requested."
+            fi
+            adb exec-out screencap -p > artifacts/emulator-screen.png
+
+      - name: Upload emulator screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ariusgpt-emulator-screen
+          path: artifacts/emulator-screen.png
+          if-no-files-found: ignore
+          retention-days: 3
