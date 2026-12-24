@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+config.json
+.env
+.env.*
+*.log
+artifacts/
+screenshots/
+*.png
+*.jpg
+*.jpeg
+!docs/example-screenshot.png
