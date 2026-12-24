@@ -32,7 +32,7 @@ jobs:
           ARYOSENSE_APK_URL: ${{ secrets.ARYOSENSE_APK_URL }}
           APP_PACKAGE_ID: ${{ inputs.app_package_id }}
         with:
-          api-level: emu35
+          api-level: 35
           target: google_apis
           arch: x86_64
           profile: pixel_6
