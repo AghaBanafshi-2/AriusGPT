@@ -5,10 +5,10 @@ from pathlib import Path
 
 
 class VisionModel:
-    """Lazy-loaded Hugging Face VLM adapter.
+    """Lazy-loaded Hugging Face Qwen2.5-VL adapter.
 
-    No model weights are bundled in the repository. The model is downloaded
-    on first use, so check its license and hardware requirements beforehand.
+    Model weights are not bundled. The first run downloads them from Hugging Face.
+    Check the model card and hardware requirements before use.
     """
 
     def __init__(self, model_id: str, max_new_tokens: int = 256) -> None:
@@ -34,32 +34,45 @@ class VisionModel:
             device_map="auto",
         )
 
-    def describe(self, image_path: str | Path, prompt: str = (
-        "Describe the visible game screen. Identify visible UI labels, "
-        "buttons, counters, customer states, and possible next steps. "
-        "Do not guess details that are not visible."
-    )) -> str:
-        from PIL import Image
-
+    def describe(
+        self,
+        image_path: str | Path,
+        prompt: str = (
+            "Describe the visible game screen. Identify visible UI labels, "
+            "buttons, counters, customer states, and possible next steps. "
+            "Do not guess details that are not visible."
+        ),
+    ) -> str:
         path = Path(image_path)
         if not path.is_file():
             raise FileNotFoundError(path)
         if self._model is None or self._processor is None:
             self._load()
 
-        image = Image.open(path).convert("RGB")
+        try:
+            from qwen_vl_utils import process_vision_info
+        except ImportError as exc:
+            raise RuntimeError(
+                "qwen-vl-utils is missing. Install requirements-vision.txt."
+            ) from exc
+
         messages = [{
             "role": "user",
             "content": [
-                {"type": "image", "image": image},
+                {"type": "image", "image": str(path)},
                 {"type": "text", "text": prompt},
             ],
         }]
         text = self._processor.apply_chat_template(
             messages, tokenize=False, add_generation_prompt=True
         )
+        image_inputs, video_inputs = process_vision_info(messages)
         inputs = self._processor(
-            text=[text], images=[image], padding=True, return_tensors="pt"
+            text=[text],
+            images=image_inputs,
+            videos=video_inputs,
+            padding=True,
+            return_tensors="pt",
         )
         inputs = inputs.to(self._model.device)
         output = self._model.generate(
