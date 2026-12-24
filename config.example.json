@@ -1,0 +1,20 @@
+{
+  "project_name": "AriusGPT",
+  "model": {
+    "provider": "huggingface",
+    "model_id": "Qwen/Qwen2.5-VL-3B-Instruct",
+    "enabled": false,
+    "max_new_tokens": 256
+  },
+  "game": {
+    "name": "Pizza Tycoon",
+    "platform": "Aryosense",
+    "allow_action_execution": false
+  },
+  "chat": {
+    "enabled": false,
+    "provider": "official_api",
+    "base_url": "",
+    "messages_path": "/messages"
+  }
+}
